@@ -65,19 +65,19 @@ const HOVER_MATCHERS: readonly HoverMatcher[] = [
   },
   {
     id: 'image',
-    pattern: /\bimage::[^\s\[]+(?:\[[^\]]*\])?/u,
+    pattern: /(?<![\\\w-])image::(?:[^\s\[][^\[]*?\[[^\]]*\]|[^\s\[]+)/u,
   },
   {
     id: 'include',
-    pattern: /\binclude::[^\s\[]+(?:\[[^\]]*\])?/u,
+    pattern: /(?<![\\\w-])include::(?:[^\s\[][^\[]*?\[[^\]]*\]|[^\s\[]+)/u,
   },
   {
     id: 'link',
-    pattern: /\blink:[^\s\[]+(?:\[[^\]]*\])?/u,
+    pattern: /(?<![\\\w-])link:[^\s\[]+(?:\[[^\]]*\])?/u,
   },
   {
     id: 'xref',
-    pattern: /\bxref:[^\s\[]+(?:\[[^\]]*\])?/u,
+    pattern: /(?<![\\\w-])xref:[^\s\[]+(?:\[[^\]]*\])?/u,
   },
   {
     id: 'anchor',

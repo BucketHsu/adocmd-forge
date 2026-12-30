@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.7
+
+- Compute exact target ranges for AsciiDoc `link:`, inline `image:`, `xref:`, and shorthand `<<...>>` references even when target names match the macro prefix.
+- Ignore escaped and hyphen-prefixed AsciiDoc macros across reference parsing, reference completion, and hover matching, and strip attributes after commas in `[#id,reftext]` anchors.
+- Support paths containing spaces in AsciiDoc `include::` and `image::` reference completion and hover matching.
+- Trigger workspace reference completion on `:`, and skip malformed external URIs safely when providing AsciiDoc document links.
+
+## 1.4.6
+
+- Improve AsciiDoc reference ranges for block image and include paths containing spaces.
+- Ignore commented references and anchors, and match literal, listing, comment and passthrough block delimiters exactly.
+
 ## 1.4.5
 
 - Isolate the fallback document theme from local AsciiDoc stylesheets instead of mixing both style systems in one cascade.

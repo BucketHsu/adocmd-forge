@@ -15,17 +15,12 @@ export function getAsciiDocReferenceCompletionContext(
 ): AsciiDocReferenceCompletionContext | undefined {
   const safeCharacter = Math.max(0, Math.min(character, lineText.length));
   const beforeCursor = lineText.slice(0, safeCharacter);
-  const macroMatch = /\b(include::|image::?|xref:)([^\s\[]*)$/u.exec(beforeCursor);
-  if (macroMatch !== null) {
-    const macro = macroMatch[1];
-    const target = macroMatch[2] ?? '';
-    const kind = macro?.startsWith('include') === true
-      ? 'include'
-      : macro?.startsWith('image') === true
-        ? 'image'
-        : 'xref';
+  const pathMacroMatch = /(?<![\\\w-])(include::|image::|image:(?!:))((?:[^\s\[\]][^\[\]]*)?)$/u.exec(beforeCursor);
+  if (pathMacroMatch !== null) {
+    const macro = pathMacroMatch[1];
+    const target = pathMacroMatch[2] ?? '';
     return {
-      kind,
+      kind: macro?.startsWith('include') === true ? 'include' : 'image',
       target,
       shorthand: false,
       replacementStart: safeCharacter - target.length,
@@ -33,7 +28,19 @@ export function getAsciiDocReferenceCompletionContext(
     };
   }
 
-  const shorthandMatch = /<<([^,>\s]*)$/u.exec(beforeCursor);
+  const xrefMatch = /(?<![\\\w-])(xref:)([^\s\[]*)$/u.exec(beforeCursor);
+  if (xrefMatch !== null) {
+    const target = xrefMatch[2] ?? '';
+    return {
+      kind: 'xref',
+      target,
+      shorthand: false,
+      replacementStart: safeCharacter - target.length,
+      replacementEnd: safeCharacter,
+    };
+  }
+
+  const shorthandMatch = /(?<!\\)<<([^,>\s]*)$/u.exec(beforeCursor);
   if (shorthandMatch === null) {
     return undefined;
   }

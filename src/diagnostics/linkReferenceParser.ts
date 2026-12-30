@@ -24,7 +24,6 @@ export function parseDocumentReferences(
 ): readonly DocumentReference[] {
   const lines = input.source.split(/\r?\n/u);
   const references: DocumentReference[] = [];
-  let fenced = false;
   let fenceMarker: string | undefined;
 
   lines.forEach((line, lineNumber): void => {
@@ -32,15 +31,13 @@ export function parseDocumentReferences(
     if (fence !== undefined) {
       if (fenceMarker === undefined) {
         fenceMarker = fence;
-        fenced = true;
       } else if (fence === fenceMarker) {
         fenceMarker = undefined;
-        fenced = false;
       }
       return;
     }
 
-    if (fenced) {
+    if (fenceMarker !== undefined || (input.kind === 'asciidoc' && line.startsWith('//'))) {
       return;
     }
 
@@ -74,7 +71,6 @@ export function parseExplicitAnchorDefinitions(
 ): readonly ExplicitAnchorDefinition[] {
   const definitions: ExplicitAnchorDefinition[] = [];
   const lines = source.split(/\r?\n/u);
-  let fenced = false;
   let fenceMarker: string | undefined;
 
   lines.forEach((line, lineNumber): void => {
@@ -82,14 +78,12 @@ export function parseExplicitAnchorDefinitions(
     if (fence !== undefined) {
       if (fenceMarker === undefined) {
         fenceMarker = fence;
-        fenced = true;
       } else if (fence === fenceMarker) {
         fenceMarker = undefined;
-        fenced = false;
       }
       return;
     }
-    if (fenced) {
+    if (fenceMarker !== undefined || (kind === 'asciidoc' && line.startsWith('//'))) {
       return;
     }
 
@@ -136,7 +130,7 @@ function parseAsciiDocLine(
   lineNumber: number,
   references: DocumentReference[],
 ): void {
-  const macroPattern = /\b(include|image)::([^\s\[]+)\s*\[/gu;
+  const macroPattern = /(?<![\\\w-])(include|image)::([^\s\[][^\[]*?)\s*\[/gu;
   for (const match of line.matchAll(macroPattern)) {
     const kind = match[1];
     const target = match[2];
@@ -144,7 +138,7 @@ function parseAsciiDocLine(
       continue;
     }
     const matchIndex = match.index;
-    const targetOffset = line.indexOf(target, matchIndex);
+    const targetOffset = matchIndex + kind.length + 2;
     references.push({
       kind,
       target,
@@ -152,65 +146,61 @@ function parseAsciiDocLine(
     });
   }
 
-  const linkPattern = /\blink:([^\s\[]+)\s*\[/gu;
+  const linkPattern = /(?<![\\\w-])link:([^\s\[]+)\s*\[/gu;
   for (const match of line.matchAll(linkPattern)) {
     const target = match[1];
     if (target === undefined) {
       continue;
     }
-    const matchIndex = match.index;
-    const targetOffset = line.indexOf(target, matchIndex);
+    const targetOffset = match.index + 'link:'.length;
     references.push({
       kind: 'link',
       target,
-      range: createRange(lineNumber, Math.max(0, targetOffset), target.length),
+      range: createRange(lineNumber, targetOffset, target.length),
     });
   }
 
-  const inlineImagePattern = /\bimage:(?!:)([^\s\[]+)\s*\[/gu;
+  const inlineImagePattern = /(?<![\\\w-])image:(?!:)([^\s\[]+)\s*\[/gu;
   for (const match of line.matchAll(inlineImagePattern)) {
     const target = match[1];
     if (target === undefined) {
       continue;
     }
-    const matchIndex = match.index;
-    const targetOffset = line.indexOf(target, matchIndex);
+    const targetOffset = match.index + 'image:'.length;
     references.push({
       kind: 'image',
       target,
-      range: createRange(lineNumber, Math.max(0, targetOffset), target.length),
+      range: createRange(lineNumber, targetOffset, target.length),
     });
   }
 
-  const xrefPattern = /\bxref:([^\s\[]+)\s*\[/gu;
+  const xrefPattern = /(?<![\\\w-])xref:([^\s\[]+)\s*\[/gu;
   for (const match of line.matchAll(xrefPattern)) {
     const target = match[1];
     if (target === undefined) {
       continue;
     }
-    const matchIndex = match.index;
-    const targetOffset = line.indexOf(target, matchIndex);
+    const targetOffset = match.index + 'xref:'.length;
     references.push({
       kind: 'xref',
       target,
-      range: createRange(lineNumber, Math.max(0, targetOffset), target.length),
+      range: createRange(lineNumber, targetOffset, target.length),
     });
   }
 
-  const shorthandPattern = /<<([^,>\s]+)(?:,[^>]*)?>>/gu;
+  const shorthandPattern = /(?<!\\)<<([^,>\s]+)(?:,[^>]*)?>>/gu;
   for (const match of line.matchAll(shorthandPattern)) {
     const rawTarget = match[1];
     if (rawTarget === undefined) {
       continue;
     }
-    const matchIndex = match.index;
-    const targetOffset = line.indexOf(rawTarget, matchIndex);
+    const targetOffset = match.index + 2;
     references.push({
       kind: 'xref',
       target: rawTarget.includes('#') ? rawTarget : `#${rawTarget}`,
       range: createRange(
         lineNumber,
-        Math.max(0, targetOffset),
+        targetOffset,
         rawTarget.length,
       ),
     });
@@ -235,7 +225,7 @@ function parseAsciiDocAnchorDefinitions(
   definitions: ExplicitAnchorDefinition[],
 ): void {
   const blockPattern = /\[\[([^,\]\s]+)(?:,[^\]]*)?\]\]/gu;
-  const stylePattern = /\[#([^\]\s]+)\]/gu;
+  const stylePattern = /\[#([^,\]\s]+)(?:,[^\]]*)?\]/gu;
   const macroPattern = /\banchor:([^\s\[]+)\s*\[/gu;
 
   for (const match of line.matchAll(blockPattern)) {
@@ -294,8 +284,9 @@ function detectFence(
     return markerKind;
   }
 
-  if (/^\s*(----|\.\.\.\.)\s*$/u.test(line)) {
-    return 'asciidoc-block';
+  const marker = line.trimEnd();
+  if (/^(?:-{4,}|\.{4,}|\/{4,}|\+{4,})$/u.test(marker)) {
+    return marker;
   }
   return undefined;
 }

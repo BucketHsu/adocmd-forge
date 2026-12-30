@@ -7,7 +7,10 @@ import {
 describe('AsciiDoc reference completion context', (): void => {
   it.each([
     ['include::parts/cha', 'include', 'parts/cha'],
+    ['include::', 'include', ''],
+    ['include::章節 一/', 'include', '章節 一/'],
     ['image::images/lo', 'image', 'images/lo'],
+    ['image::images/封面 草稿', 'image', 'images/封面 草稿'],
     ['image:icons/lo', 'image', 'icons/lo'],
     ['xref:guide.adoc#in', 'xref', 'guide.adoc#in'],
   ] as const)('parses %s', (line, kind, target): void => {
@@ -32,8 +35,13 @@ describe('AsciiDoc reference completion context', (): void => {
     });
   });
 
-  it('does not offer path completion in normal prose or completed macros', (): void => {
+  it('does not offer path completion in normal prose, completed macros, or escaped prefixes', (): void => {
     expect(getAsciiDocReferenceCompletionContext('normal prose', 12)).toBeUndefined();
     expect(getAsciiDocReferenceCompletionContext('include::part.adoc[]', 20)).toBeUndefined();
+    expect(getAsciiDocReferenceCompletionContext('image:: ', 8)).toBeUndefined();
+    expect(getAsciiDocReferenceCompletionContext('\\include::part.adoc', 19)).toBeUndefined();
+    expect(getAsciiDocReferenceCompletionContext('my-image::logo.png', 18)).toBeUndefined();
+    expect(getAsciiDocReferenceCompletionContext('\\xref:guide.adoc', 16)).toBeUndefined();
+    expect(getAsciiDocReferenceCompletionContext('\\<<intro', 8)).toBeUndefined();
   });
 });
