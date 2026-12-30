@@ -7,6 +7,22 @@ import {
 } from '../../../src/diagnostics/linkReferenceParser';
 
 describe('link reference parser', (): void => {
+  it('忽略註解與混用分隔線的範例，保留含空格路徑的精確位置', (): void => {
+    const source = [
+      '// image::missing.png[]', '////', '[[ignored]]', '////',
+      '-----', '....', 'include::missing.adoc[]', '-----',
+      'image::images/封面 草稿.png[]', 'include::章節 一.adoc[]',
+    ].join('\n');
+    const refs = parseDocumentReferences({ source, kind: 'asciidoc' });
+    expect(refs.map(ref => ref.target)).toEqual(['images/封面 草稿.png', '章節 一.adoc']);
+    for (const ref of refs) {
+      expect(source.split('\n')[ref.range.start.line]?.slice(
+        ref.range.start.character, ref.range.end.character,
+      )).toBe(ref.target);
+    }
+    expect(parseExplicitAnchors(source, 'asciidoc').has('ignored')).toBe(false);
+  });
+
   it('解析 Markdown link/image，保留 target range 並忽略 fenced code', (): void => {
     const source = [
       '# Guide',
@@ -147,6 +163,51 @@ describe('link reference parser', (): void => {
           start: { line: 2, character: 7 },
           end: { line: 2, character: 19 },
         },
+      },
+    ]);
+  });
+
+  it('計算與巨集名稱重疊目標的精確位置並忽略跳脫、連字號前綴與 anchor 逗號後屬性', (): void => {
+    const source = [
+      'link:link[label]',
+      'image:image[alt]',
+      'xref:xref[label]',
+      '<<intro,intro>>',
+      '\\xref:ignored.adoc[]',
+      '\\<<ignored>>',
+      'my-link:ignored.adoc[]',
+      'my-image:ignored.png[]',
+      'my-xref:ignored.adoc[]',
+    ].join('\n');
+
+    const refs = parseDocumentReferences({ source, kind: 'asciidoc' });
+    expect(refs).toEqual([
+      {
+        kind: 'link',
+        target: 'link',
+        range: { start: { line: 0, character: 5 }, end: { line: 0, character: 9 } },
+      },
+      {
+        kind: 'image',
+        target: 'image',
+        range: { start: { line: 1, character: 6 }, end: { line: 1, character: 11 } },
+      },
+      {
+        kind: 'xref',
+        target: 'xref',
+        range: { start: { line: 2, character: 5 }, end: { line: 2, character: 9 } },
+      },
+      {
+        kind: 'xref',
+        target: '#intro',
+        range: { start: { line: 3, character: 2 }, end: { line: 3, character: 7 } },
+      },
+    ]);
+
+    expect(parseExplicitAnchorDefinitions('[#styled-anchor,Caption]', 'asciidoc')).toEqual([
+      {
+        id: 'styled-anchor',
+        range: { start: { line: 0, character: 2 }, end: { line: 0, character: 15 } },
       },
     ]);
   });

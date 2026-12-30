@@ -212,9 +212,13 @@ export class AsciiDocDocumentLinkProvider implements vscode.DocumentLinkProvider
     }
     return indexed.analysis.references.flatMap((reference) => {
       if (isExternalTarget(reference.target)) {
+        const externalUri = parseExternalUri(reference.target);
+        if (externalUri === undefined) {
+          return [];
+        }
         const link = new vscode.DocumentLink(
           toVscodeRange(reference.range),
-          vscode.Uri.parse(reference.target),
+          externalUri,
         );
         link.tooltip = 'Open external link';
         return [link];
@@ -486,6 +490,7 @@ export function registerAsciiDocWorkspaceProviders(
       completion,
       '/',
       '#',
+      ':',
     ),
     vscode.languages.registerDefinitionProvider(selector, definition),
     vscode.languages.registerDocumentLinkProvider(selector, documentLink),
@@ -578,4 +583,12 @@ function createReplacementAction(
 
 function isCancelled(token: vscode.CancellationToken): boolean {
   return token.isCancellationRequested;
+}
+
+function parseExternalUri(target: string): vscode.Uri | undefined {
+  try {
+    return vscode.Uri.parse(target, true);
+  } catch {
+    return undefined;
+  }
 }

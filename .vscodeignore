@@ -1,6 +1,7 @@
 .github/**
 .vscode/**
 .vscode-test/**
+AGENTS.md
 Architecture.md
 CONTRIBUTING.md
 DeveloperGuide.md

@@ -33,6 +33,41 @@ describe('AsciiDoc hover core', (): void => {
     expect(hover?.markdown).toContain('區塊圖片');
   });
 
+  it('supports paths containing spaces for image and include macros and skips escaped prefixes', (): void => {
+    const imageLine = 'image::images/封面 草稿.png[封面]';
+    expect(getAsciiDocHoverInfo({
+      languageId: 'asciidoc',
+      lineText: imageLine,
+      character: imageLine.indexOf('草稿'),
+    })).toMatchObject({
+      id: 'image',
+      start: 0,
+      end: imageLine.length,
+    });
+
+    const includeLine = 'include::章節 一.adoc[lines=1..5]';
+    expect(getAsciiDocHoverInfo({
+      languageId: 'asciidoc',
+      lineText: includeLine,
+      character: includeLine.indexOf('一.adoc'),
+    })).toMatchObject({
+      id: 'include',
+      start: 0,
+      end: includeLine.length,
+    });
+
+    expect(getAsciiDocHoverInfo({
+      languageId: 'asciidoc',
+      lineText: '\\image::images/example.png[範例]',
+      character: 10,
+    })).toBeUndefined();
+    expect(getAsciiDocHoverInfo({
+      languageId: 'asciidoc',
+      lineText: 'my-xref:guide.adoc[指南]',
+      character: 10,
+    })).toBeUndefined();
+  });
+
   it('recognizes checklist, admonition and table markers', (): void => {
     expect(getAsciiDocHoverInfo({
       languageId: 'asciidoc',
